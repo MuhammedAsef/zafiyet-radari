@@ -1,4 +1,3 @@
-@using ZafiyetRadari.Web.Security
 @model ZafiyetRadari.Web.Models.Account.RegisterViewModel
 @{
     ViewData["Title"] = "Kayıt";
@@ -22,35 +21,7 @@
                aria-describedby="password-rules" data-password-input />
         <span asp-validation-for="Password" class="text-danger small"></span>
 
-        @* Kurallar sunucuda da aynen uygulanır (PasswordPolicy); bu liste sadece yazarken geri bildirim verir. *@
-        <div id="password-rules" class="password-rules"
-             data-password-rules
-             data-min-length="@PasswordPolicy.MinLength"
-             data-required-categories="@PasswordPolicy.RequiredCategories"
-             data-email-fragment="@PasswordPolicy.MinEmailFragmentLength">
-            <div class="password-meter" aria-hidden="true">
-                <span class="password-meter-bar" data-password-meter data-level="0"></span>
-            </div>
-
-            <ul class="rule-list">
-                <li class="rule" data-rule="length">En az @PasswordPolicy.MinLength karakter</li>
-            </ul>
-
-            <p class="rule-group-title" data-rule-group>
-                Bu dört gruptan en az @PasswordPolicy.RequiredCategories tanesi
-                <span class="rule-count" data-category-count>0/@PasswordPolicy.TotalCategories</span>
-            </p>
-            <ul class="rule-list rule-list-grid">
-                <li class="rule" data-rule="upper">Büyük harf (A–Z)</li>
-                <li class="rule" data-rule="lower">Küçük harf (a–z)</li>
-                <li class="rule" data-rule="digit">Rakam (0–9)</li>
-                <li class="rule" data-rule="symbol">Özel karakter (!$#%)</li>
-            </ul>
-
-            <ul class="rule-list">
-                <li class="rule" data-rule="email">E-posta adresinin @@ öncesini içermiyor</li>
-            </ul>
-        </div>
+        <partial name="_PasswordRules" />
     </div>
 
     <div class="mb-4">

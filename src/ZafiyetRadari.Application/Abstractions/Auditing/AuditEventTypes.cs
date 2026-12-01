@@ -10,6 +10,8 @@ public static class AuditEventTypes
     public const string UserRegistered = "Auth.UserRegistered";
     public const string EmailConfirmed = "Auth.EmailConfirmed";
     public const string PasswordChanged = "Auth.PasswordChanged";
+    public const string PasswordResetRequested = "Auth.PasswordResetRequested";
+    public const string PasswordReset = "Auth.PasswordReset";
     public const string TwoFactorChanged = "Auth.TwoFactorChanged";
     public const string RoleChanged = "Auth.RoleChanged";
     public const string AccessDenied = "Auth.AccessDenied";

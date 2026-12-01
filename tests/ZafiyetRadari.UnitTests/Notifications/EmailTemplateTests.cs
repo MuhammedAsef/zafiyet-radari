@@ -65,4 +65,28 @@ public sealed class EmailTemplateTests
     {
         Assert.Equal(expected, new AppOptions { PublicBaseUrl = url }.IsValid());
     }
+
+    [Fact]
+    public void PasswordResetMail_ContainsLinkAndOneHourNotice()
+    {
+        const string url = "https://radar.example.com/Account/ResetPassword?userId=u1&code=abc";
+
+        var mail = AccountEmails.PasswordReset("kisi@firma.com", url);
+
+        Assert.Equal("kisi@firma.com", mail.To);
+        Assert.Contains("1 saat", mail.HtmlBody, StringComparison.Ordinal);
+        Assert.Contains(EmailTemplates.Encode(url), mail.HtmlBody, StringComparison.Ordinal);
+        Assert.Contains(url, mail.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', mail.Subject);
+    }
+
+    [Fact]
+    public void PasswordResetLink_IsBuiltFromConfiguredBaseUrl_AndEscaped()
+    {
+        var links = new AppLinks(Microsoft.Extensions.Options.Options.Create(new AppOptions { PublicBaseUrl = "https://radar.example.com/" }));
+
+        var url = links.ResetPassword("u 1", "a+b/c");
+
+        Assert.Equal("https://radar.example.com/Account/ResetPassword?userId=u%201&code=a%2Bb%2Fc", url);
+    }
 }

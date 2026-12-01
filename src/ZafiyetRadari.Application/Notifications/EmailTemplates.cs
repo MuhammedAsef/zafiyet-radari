@@ -63,4 +63,27 @@ public static class AccountEmails
                 + EmailTemplates.Button(confirmUrl, "E-postamı doğrula")
                 + "<p style=\"font-size:13px;color:#6c757d\">Bu kaydı sen yapmadıysan bu maili yok sayabilirsin; adresine bildirim gönderilmez.</p>"),
             $"Zafiyet Radarı hesabını doğrulamak için bu linki aç (24 saat geçerli):\n{confirmUrl}\n\nBu kaydı sen yapmadıysan bu maili yok say.");
+
+    public static EmailMessage PasswordReset(string to, string resetUrl) =>
+        new(
+            to,
+            EmailTemplates.Subject("Zafiyet Radarı: şifre sıfırlama"),
+            EmailTemplates.Layout(
+                "Şifre sıfırlama",
+                "<p>Merhaba,</p><p>Zafiyet Radarı hesabın için şifre sıfırlama istendi. Yeni şifre belirlemek için aşağıdaki butona tıkla. "
+                + "Link 1 saat geçerlidir ve tek kullanımlıktır.</p>"
+                + EmailTemplates.Button(resetUrl, "Yeni şifre belirle")
+                + "<p style=\"font-size:13px;color:#6c757d\">Bu isteği sen yapmadıysan bu maili yok sayabilirsin; şifren değişmez.</p>"),
+            $"Zafiyet Radarı hesabın için şifre sıfırlama istendi. Yeni şifre belirlemek için bu linki aç (1 saat geçerli, tek kullanımlık):\n{resetUrl}\n\nBu isteği sen yapmadıysan bu maili yok say; şifren değişmez.");
+
+    /// <summary>Şifre değiştikten sonra hesap sahibine bilgi. Değişikliği o yapmadıysa fark etmesi için.</summary>
+    public static EmailMessage PasswordChanged(string to) =>
+        new(
+            to,
+            EmailTemplates.Subject("Zafiyet Radarı: şifren değiştirildi"),
+            EmailTemplates.Layout(
+                "Şifre değiştirildi",
+                "<p>Merhaba,</p><p>Zafiyet Radarı hesabının şifresi az önce değiştirildi. Diğer cihazlardaki oturumların birkaç dakika içinde kapanacak.</p>"
+                + "<p style=\"font-size:13px;color:#6c757d\">Bu değişikliği sen yapmadıysan hemen giriş ekranından şifre sıfırlama iste ve yöneticine haber ver.</p>"),
+            "Zafiyet Radarı hesabının şifresi az önce değiştirildi. Diğer cihazlardaki oturumların birkaç dakika içinde kapanacak.\n\nBu değişikliği sen yapmadıysan hemen giriş ekranından şifre sıfırlama iste ve yöneticine haber ver.");
 }

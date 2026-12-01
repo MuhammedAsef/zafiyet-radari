@@ -20,4 +20,6 @@ public interface IAppLinks
     string AssetGroupDetails(int assetGroupId);
 
     string ConfirmEmail(string userId, string encodedToken);
+
+    string ResetPassword(string userId, string encodedToken);
 }

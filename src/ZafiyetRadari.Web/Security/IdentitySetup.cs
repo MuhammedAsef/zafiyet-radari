@@ -37,15 +37,26 @@ public static class IdentitySetup
 
                 // Giriş için doğrulama zorunlu değil (mevcut hesaplar kilitlenmesin); doğrulanmamış adrese bildirim gönderilmez.
                 options.SignIn.RequireConfirmedAccount = false;
+
+                // Şifre sıfırlama token'ı ayrı sağlayıcıdan: 1 saat geçerli (e-posta doğrulamanın 24 saatinden bağımsız).
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
             })
             .AddInfrastructureStores()
             .AddPasswordValidator<PasswordCompositionValidator>()
             .AddErrorDescriber<TurkishIdentityErrorDescriber>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName);
 
         // E-posta doğrulama linki 24 saat geçerli (varsayılan 1 gün; açıkça belirtildi).
         services.Configure<DataProtectionTokenProviderOptions>(options =>
             options.TokenLifespan = TimeSpan.FromHours(24));
+
+        // Sıfırlama linki 1 saat geçerli. Şifre değişince security stamp yenilendiği için kullanılan link bir daha çalışmaz.
+        services.Configure<PasswordResetTokenProviderOptions>(options =>
+        {
+            options.Name = PasswordResetTokenProvider.ProviderName;
+            options.TokenLifespan = TimeSpan.FromHours(1);
+        });
 
         // Rol veya şifre değişince eski oturumlar en geç 5 dakikada düşer.
         services.Configure<SecurityStampValidatorOptions>(options =>

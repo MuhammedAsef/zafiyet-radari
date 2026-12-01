@@ -155,5 +155,7 @@ public sealed class NotificationDomainTests
         public string FindingDetails(long findingId) => $"{BaseUrl}/Findings/Findings/Details/{findingId}";
         public string AssetGroupDetails(int assetGroupId) => $"{BaseUrl}/Inventory/Groups/Details/{assetGroupId}";
         public string ConfirmEmail(string userId, string encodedToken) => $"{BaseUrl}/Account/ConfirmEmail";
+
+        public string ResetPassword(string userId, string encodedToken) => $"{BaseUrl}/Account/ResetPassword";
     }
 }

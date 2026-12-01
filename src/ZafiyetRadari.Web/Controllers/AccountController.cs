@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -24,6 +25,9 @@ public sealed class AccountController(
 {
     // Kullanıcı var mı yok mu belli etmemek için tek ve aynı mesaj.
     private const string InvalidCredentialsMessage = "E-posta veya şifre hatalı.";
+
+    // Şifre sıfırlama isteği, hesap olsun olmasın en az bu kadar sürer: mail gönderim süresi hesabın varlığını ele vermesin.
+    private static readonly TimeSpan ForgotPasswordMinDuration = TimeSpan.FromSeconds(2);
 
     [HttpGet]
     [AllowAnonymous]
@@ -200,6 +204,124 @@ public sealed class AccountController(
         return View();
     }
 
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult ForgotPassword() =>
+        IsSignedIn ? RedirectToHome() : View(new ForgotPasswordViewModel());
+
+    /// <summary>
+    /// Hesap olsun olmasın aynı sayfaya yönlendirir (hesap numaralandırma yok).
+    /// Mail sadece kayıtlı adrese gider; link 1 saat geçerli, şifre değişince geçersiz olur.
+    /// </summary>
+    [HttpPost]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+
+        var user = await userManager.FindByEmailAsync(model.Email);
+        if (user is not null)
+        {
+            await AuditAsync(AuditEventTypes.PasswordResetRequested, user.Id, user.Email, cancellationToken);
+            await TrySendPasswordResetAsync(user, cancellationToken);
+        }
+
+        var remaining = ForgotPasswordMinDuration - stopwatch.Elapsed;
+        if (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(remaining, cancellationToken);
+        }
+
+        return RedirectToAction(nameof(ForgotPasswordConfirmation));
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult ForgotPasswordConfirmation() => View();
+
+    /// <summary>Maildeki link. Token burada doğrulanır ki süresi dolmuş linkte boşuna form doldurtulmasın.</summary>
+    [HttpGet]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    public async Task<IActionResult> ResetPassword(string? userId, string? code)
+    {
+        var (user, token) = await ResolveResetLinkAsync(userId, code);
+        if (user is null || token is null
+            || !await userManager.VerifyUserTokenAsync(user, userManager.Options.Tokens.PasswordResetTokenProvider, UserManager<IdentityUser>.ResetPasswordTokenPurpose, token))
+        {
+            ViewData["LinkValid"] = false;
+            return View(new ResetPasswordViewModel());
+        }
+
+        return View(new ResetPasswordViewModel { UserId = user.Id, Code = code!, Email = user.Email });
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        var (user, token) = await ResolveResetLinkAsync(model.UserId, model.Code);
+        if (user is null || token is null)
+        {
+            ViewData["LinkValid"] = false;
+            return View(new ResetPasswordViewModel());
+        }
+
+        // Form tekrar gösterilirse hesap adresi sunucudaki kayıttan gelir, istemcinin gönderdiğinden değil.
+        model.Email = user.Email;
+        ModelState.Remove(nameof(ResetPasswordViewModel.Email));
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var result = await userManager.ResetPasswordAsync(user, token, model.Password);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)))
+            {
+                ViewData["LinkValid"] = false;
+                return View(new ResetPasswordViewModel());
+            }
+
+            foreach (var description in result.Errors.Select(e => e.Description).Distinct(StringComparer.Ordinal))
+            {
+                ModelState.AddModelError(string.Empty, description);
+            }
+
+            return View(model);
+        }
+
+        // Linke ulaşabilmek adresin sahibi olmayı kanıtlar: kilit kalkar, adres doğrulanmış sayılır.
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await userManager.ResetAccessFailedCountAsync(user);
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await userManager.UpdateAsync(user);
+        }
+
+        await AuditAsync(AuditEventTypes.PasswordReset, user.Id, user.Email, cancellationToken);
+        await TrySendAsync(AccountEmails.PasswordChanged(user.Email!), user.Id, cancellationToken);
+
+        // Bu tarayıcıda açık bir oturum varsa hemen kapanır; diğer cihazlar security stamp kontrolüyle en geç 5 dakikada düşer.
+        if (IsSignedIn)
+        {
+            await signInManager.SignOutAsync();
+        }
+
+        TempData["Success"] = "Şifren değiştirildi. Yeni şifrenle giriş yapabilirsin.";
+        return RedirectToAction(nameof(Login));
+    }
+
     [HttpPost]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
@@ -230,6 +352,50 @@ public sealed class AccountController(
             logger.LogError(ex, "Doğrulama maili gönderilemedi: {UserId}", user.Id);
             LastConfirmationMessage = "Doğrulama maili şu an gönderilemedi. Profil sayfasından tekrar deneyebilirsin.";
             return false;
+        }
+    }
+
+    private async Task TrySendPasswordResetAsync(IdentityUser user, CancellationToken cancellationToken)
+    {
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+        await TrySendAsync(AccountEmails.PasswordReset(user.Email!, appLinks.ResetPassword(user.Id, code)), user.Id, cancellationToken);
+    }
+
+    // Mail hatası kullanıcıya yansıtılmaz (hesabın varlığını ele verirdi); sadece loglanır.
+    private async Task TrySendAsync(EmailMessage message, string userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await emailSender.SendAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is System.Net.Mail.SmtpException or InvalidOperationException or IOException or FormatException)
+        {
+            logger.LogError(ex, "Hesap maili gönderilemedi: {UserId}", userId);
+        }
+    }
+
+    /// <summary>Linkteki parametreleri doğrular ve token'ı çözer. Hatalı girdide ayrıntı verilmez.</summary>
+    private async Task<(IdentityUser? User, string? Token)> ResolveResetLinkAsync(string? userId, string? code)
+    {
+        if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(code) || userId.Length > 450 || code.Length > 2000)
+        {
+            return (null, null);
+        }
+
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            return (user, Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code)));
+        }
+        catch (FormatException)
+        {
+            return (null, null);
         }
     }
 
