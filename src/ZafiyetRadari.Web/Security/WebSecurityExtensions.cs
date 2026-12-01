@@ -48,6 +48,14 @@ public static class WebSecurityExtensions
             options.AddPolicy(RateLimitPolicies.Authentication, context =>
                 FixedWindow(context, permitLimit: 10, window: TimeSpan.FromMinutes(5)));
 
+            // Mail gönderen işlemler (şifre sıfırlama, doğrulama tekrarı, test maili): kurbanın kutusu doldurulamasın, SMTP kotası korunsun.
+            options.AddPolicy(RateLimitPolicies.OutgoingMail, context =>
+                FixedWindow(context, permitLimit: 5, window: TimeSpan.FromMinutes(15)));
+
+            // Maildeki linkler: token tahmin edilemez, sınır sadece kötüye kullanımı keser; meşru akış takılmasın.
+            options.AddPolicy(RateLimitPolicies.AccountLink, context =>
+                FixedWindow(context, permitLimit: 30, window: TimeSpan.FromMinutes(5)));
+
             options.AddPolicy(RateLimitPolicies.FileUpload, context =>
                 FixedWindow(context, permitLimit: 20, window: TimeSpan.FromMinutes(10)));
 

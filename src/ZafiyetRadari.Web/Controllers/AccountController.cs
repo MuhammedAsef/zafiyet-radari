@@ -132,7 +132,7 @@ public sealed class AccountController(
     }
 
     [HttpPost]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.OutgoingMail)]
     public async Task<IActionResult> ResendConfirmation(CancellationToken cancellationToken)
     {
         var user = await userManager.GetUserAsync(User);
@@ -160,7 +160,7 @@ public sealed class AccountController(
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.AccountLink)]
     public async Task<IActionResult> ConfirmEmail(string? userId, string? code, CancellationToken cancellationToken)
     {
         ViewData["Confirmed"] = false;
@@ -215,7 +215,7 @@ public sealed class AccountController(
     /// </summary>
     [HttpPost]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.OutgoingMail)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -248,7 +248,7 @@ public sealed class AccountController(
     /// <summary>Maildeki link. Token burada doğrulanır ki süresi dolmuş linkte boşuna form doldurtulmasın.</summary>
     [HttpGet]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.AccountLink)]
     public async Task<IActionResult> ResetPassword(string? userId, string? code)
     {
         var (user, token) = await ResolveResetLinkAsync(userId, code);
@@ -264,7 +264,7 @@ public sealed class AccountController(
 
     [HttpPost]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.AccountLink)]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
     {
         var (user, token) = await ResolveResetLinkAsync(model.UserId, model.Code);

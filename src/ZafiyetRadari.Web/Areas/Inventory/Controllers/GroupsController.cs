@@ -189,7 +189,7 @@ public sealed class GroupsController(IAssetGroupService groups, INotificationCha
     }
 
     [HttpPost]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.OutgoingMail)]
     public async Task<IActionResult> TestChannel(int id, int channelId, CancellationToken cancellationToken)
     {
         var result = await notifications.SendTestAsync(id, channelId, cancellationToken);
