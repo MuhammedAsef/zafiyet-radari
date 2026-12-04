@@ -7,6 +7,7 @@ public sealed class RegisterViewModel
 {
     [Required(ErrorMessage = "E-posta gerekli.")]
     [EmailAddress(ErrorMessage = "Geçerli bir e-posta gir.")]
+    [LikelyValidEmailDomain]
     [StringLength(256)]
     [Display(Name = "E-posta")]
     public string Email { get; set; } = string.Empty;

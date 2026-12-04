@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "E-postanı kontrol et";
+}
+
+@* Adres kayıtlı olsun olmasın bu sayfa aynıdır (hesap numaralandırma yok). *@
+<h1 class="h3 mb-1">E-postanı kontrol et</h1>
+<p class="text-secondary mb-4">
+    Kaydını aldık. Birkaç dakika içinde e-posta adresine bir mail gelecek.
+    Yeni bir hesapsa maildeki linkle adresini doğrula; bu adresle zaten bir hesabın varsa mail giriş ve şifre sıfırlama linklerini içerir.
+    Mail gelmezse spam klasörüne de bak.
+</p>
+
+<a asp-action="Login" class="btn btn-primary w-100">Giriş ekranına git</a>

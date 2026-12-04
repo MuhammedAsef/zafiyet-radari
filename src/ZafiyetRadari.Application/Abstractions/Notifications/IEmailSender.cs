@@ -22,4 +22,8 @@ public interface IAppLinks
     string ConfirmEmail(string userId, string encodedToken);
 
     string ResetPassword(string userId, string encodedToken);
+
+    string Login();
+
+    string ForgotPassword();
 }

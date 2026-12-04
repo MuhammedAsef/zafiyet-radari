@@ -8,6 +8,7 @@ public static class AuditEventTypes
     public const string LockedOut = "Auth.LockedOut";
     public const string Logout = "Auth.Logout";
     public const string UserRegistered = "Auth.UserRegistered";
+    public const string RegisterExistingEmail = "Auth.RegisterExistingEmail";
     public const string EmailConfirmed = "Auth.EmailConfirmed";
     public const string PasswordChanged = "Auth.PasswordChanged";
     public const string PasswordResetRequested = "Auth.PasswordResetRequested";

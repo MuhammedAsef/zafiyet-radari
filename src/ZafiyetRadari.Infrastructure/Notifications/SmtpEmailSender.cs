@@ -111,6 +111,10 @@ internal sealed class AppLinks(IOptions<AppOptions> options) : IAppLinks
     public string ConfirmEmail(string userId, string encodedToken) =>
         $"{BaseUrl}/Account/ConfirmEmail?userId={Uri.EscapeDataString(userId)}&code={Uri.EscapeDataString(encodedToken)}";
 
+    public string Login() => $"{BaseUrl}/Account/Login";
+
+    public string ForgotPassword() => $"{BaseUrl}/Account/ForgotPassword";
+
     public string ResetPassword(string userId, string encodedToken) =>
         $"{BaseUrl}/Account/ResetPassword?userId={Uri.EscapeDataString(userId)}&code={Uri.EscapeDataString(encodedToken)}";
 }

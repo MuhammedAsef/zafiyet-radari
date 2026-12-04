@@ -49,6 +49,8 @@ internal sealed class FindingService(
         var search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim();
         var safeFilter = filter with
         {
+            Priority = DefinedOrNull(filter.Priority),
+            Status = DefinedOrNull(filter.Status),
             Search = search is null ? null : search[..Math.Min(search.Length, FindingFilter.MaxSearchLength)],
             Page = Math.Max(1, filter.Page),
             PageSize = Math.Clamp(filter.PageSize, 1, FindingFilter.MaxPageSize)
@@ -68,6 +70,8 @@ internal sealed class FindingService(
         var search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim();
         var exportFilter = filter with
         {
+            Priority = DefinedOrNull(filter.Priority),
+            Status = DefinedOrNull(filter.Status),
             Search = search is null ? null : search[..Math.Min(search.Length, FindingFilter.MaxSearchLength)],
             Page = 1,
             PageSize = FindingLimits.MaxExportRows
@@ -185,6 +189,10 @@ internal sealed class FindingService(
         var access = await guard.RequireAsync(groupId.Value, minimumRole, cancellationToken);
         return access.IsFailure && access.Error == AssetGroupErrors.NotFound ? FindingErrors.NotFound : access;
     }
+
+    // Adresten gelen tanımsız değer (ör. ?priority=999) hata vermez, filtre yok sayılır.
+    private static TEnum? DefinedOrNull<TEnum>(TEnum? value) where TEnum : struct, Enum =>
+        value is { } v && Enum.IsDefined(v) ? v : null;
 }
 
 internal sealed class ChangeFindingStatusCommandValidator : AbstractValidator<ChangeFindingStatusCommand>

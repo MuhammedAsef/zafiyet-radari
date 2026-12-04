@@ -81,6 +81,18 @@ public sealed class EmailTemplateTests
     }
 
     [Fact]
+    public void AccountExistsMail_LinksToLoginAndPasswordReset_WithoutAnyToken()
+    {
+        var mail = AccountEmails.AccountExists("kisi@firma.com", "https://radar.example.com/Account/Login", "https://radar.example.com/Account/ForgotPassword");
+
+        Assert.Equal("kisi@firma.com", mail.To);
+        Assert.Contains("/Account/Login", mail.TextBody, StringComparison.Ordinal);
+        Assert.Contains("/Account/ForgotPassword", mail.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("code=", mail.HtmlBody, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', mail.Subject);
+    }
+
+    [Fact]
     public void PasswordResetLink_IsBuiltFromConfiguredBaseUrl_AndEscaped()
     {
         var links = new AppLinks(Microsoft.Extensions.Options.Options.Create(new AppOptions { PublicBaseUrl = "https://radar.example.com/" }));

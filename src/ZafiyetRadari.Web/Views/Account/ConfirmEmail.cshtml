@@ -2,23 +2,40 @@
     ViewData["Title"] = "E-posta doğrulama";
     var confirmed = ViewData["Confirmed"] is true;
     var alreadyConfirmed = ViewData["AlreadyConfirmed"] is true;
+    // Kayıttan sonra otomatik giriş yok: link çoğunlukla oturum açılmadan açılır, sıradaki adım giriş yapmak.
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
 <div>
-        @if (confirmed)
+    @if (confirmed)
+    {
+        <h1 class="h3 mb-1">E-posta adresin doğrulandı</h1>
+        @if (signedIn)
         {
-            <h1 class="h4">E-posta adresin doğrulandı</h1>
-            <p>Artık grup bildirimlerini alabilirsin.</p>
-        }
-        else if (alreadyConfirmed)
-        {
-            <h1 class="h4">Bu adres zaten doğrulanmış</h1>
-            <p>Yapman gereken bir şey yok.</p>
+            <p class="text-secondary mb-4">Artık grup bildirimlerini alabilirsin.</p>
         }
         else
         {
-            <h1 class="h4">Link geçersiz veya süresi dolmuş</h1>
-            <p>Giriş yapıp profil sayfasından yeni bir doğrulama maili isteyebilirsin.</p>
+            <p class="text-secondary mb-4">Hesabın hazır. Kayıtta belirlediğin şifreyle giriş yapabilirsin.</p>
         }
-        <a asp-controller="Home" asp-action="Index">Genel bakışa dön</a>
+    }
+    else if (alreadyConfirmed)
+    {
+        <h1 class="h3 mb-1">Bu adres zaten doğrulanmış</h1>
+        <p class="text-secondary mb-4">Yapman gereken bir şey yok.</p>
+    }
+    else
+    {
+        <h1 class="h3 mb-1">Link geçersiz veya süresi dolmuş</h1>
+        <p class="text-secondary mb-4">Giriş yapıp profil sayfasından yeni bir doğrulama maili isteyebilirsin.</p>
+    }
+
+    @if (signedIn)
+    {
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary w-100">Genel bakışa git</a>
+    }
+    else
+    {
+        <a asp-action="Login" class="btn btn-primary w-100">Giriş yap</a>
+    }
 </div>

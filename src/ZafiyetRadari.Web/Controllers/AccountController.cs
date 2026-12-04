@@ -26,8 +26,8 @@ public sealed class AccountController(
     // Kullanıcı var mı yok mu belli etmemek için tek ve aynı mesaj.
     private const string InvalidCredentialsMessage = "E-posta veya şifre hatalı.";
 
-    // Şifre sıfırlama isteği, hesap olsun olmasın en az bu kadar sürer: mail gönderim süresi hesabın varlığını ele vermesin.
-    private static readonly TimeSpan ForgotPasswordMinDuration = TimeSpan.FromSeconds(2);
+    // Kayıt ve şifre sıfırlama istekleri, hesap olsun olmasın en az bu kadar sürer: mail gönderim süresi hesabın varlığını ele vermesin.
+    private static readonly TimeSpan AccountMailMinDuration = TimeSpan.FromSeconds(2);
 
     [HttpGet]
     [AllowAnonymous]
@@ -73,9 +73,14 @@ public sealed class AccountController(
     public IActionResult Register() =>
         IsSignedIn ? RedirectToHome() : View(new RegisterViewModel());
 
+    /// <summary>
+    /// Hesap numaralandırması yok: adres kayıtlı olsun olmasın aynı onay sayfasına gidilir ve istek en az aynı süreyi alır.
+    /// Yeni adres → hesap açılır, doğrulama maili gider. Kayıtlı adres → yeni hesap açılmaz, sahibine "hesabın zaten var" maili gider.
+    /// Kayıttan sonra otomatik giriş yapılmaz; kullanıcı maili doğrulayıp giriş yapar.
+    /// </summary>
     [HttpPost]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    [EnableRateLimiting(RateLimitPolicies.OutgoingMail)]
     public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken cancellationToken)
     {
         // Oturum açıkken (ör. mobilde sayfa yenilenip form tekrar gönderilirse) ikinci hesap açılmaz.
@@ -89,13 +94,11 @@ public sealed class AccountController(
             return View(model);
         }
 
-        var user = new IdentityUser { UserName = model.Email, Email = model.Email };
-        var created = await userManager.CreateAsync(user, model.Password);
-
-        if (!created.Succeeded)
+        // Şifre kuralları hesabın varlığından bağımsız, her iki durumda da aynı şekilde kontrol edilir.
+        var passwordErrors = await ValidatePasswordAsync(model.Email, model.Password);
+        if (passwordErrors.Count > 0)
         {
-            // DuplicateUserName ve DuplicateEmail aynı mesajı üretir (kullanıcı adı = e-posta); her mesaj bir kez gösterilir.
-            foreach (var description in created.Errors.Select(e => e.Description).Distinct(StringComparer.Ordinal))
+            foreach (var description in passwordErrors)
             {
                 ModelState.AddModelError(string.Empty, description);
             }
@@ -103,18 +106,48 @@ public sealed class AccountController(
             return View(model);
         }
 
-        // Kayıt olan herkes Analyst. Admin yetkisi uygulamadan verilemez (Migrator CLI: --grant-admin).
-        await userManager.AddToRoleAsync(user, AppRoles.Analyst);
-        await AuditAsync(AuditEventTypes.UserRegistered, user.Id, user.Email, cancellationToken);
+        var stopwatch = Stopwatch.StartNew();
 
-        await signInManager.SignInAsync(user, isPersistent: false);
+        var existing = await userManager.FindByEmailAsync(model.Email);
+        if (existing is not null)
+        {
+            await AuditAsync(AuditEventTypes.RegisterExistingEmail, existing.Id, existing.Email, cancellationToken);
+            await TrySendAsync(AccountEmails.AccountExists(existing.Email!, appLinks.Login(), appLinks.ForgotPassword()), existing.Id, cancellationToken);
+        }
+        else
+        {
+            var user = new IdentityUser { UserName = model.Email, Email = model.Email };
+            var created = await userManager.CreateAsync(user, model.Password);
 
-        // Mail gönderilemese de kayıt geçerli; doğrulama profil sayfasından tekrar istenebilir.
-        var sent = await TrySendConfirmationAsync(user, cancellationToken);
-        TempData[sent ? "Success" : "Error"] = LastConfirmationMessage;
+            if (created.Succeeded)
+            {
+                // Kayıt olan herkes Analyst. Admin yetkisi uygulamadan verilemez (Migrator CLI: --grant-admin).
+                await userManager.AddToRoleAsync(user, AppRoles.Analyst);
+                await AuditAsync(AuditEventTypes.UserRegistered, user.Id, user.Email, cancellationToken);
 
-        return RedirectToHome();
+                // Mail gönderilemese de kayıt geçerli; doğrulama giriş sonrası profil sayfasından tekrar istenebilir.
+                await TrySendConfirmationAsync(user, cancellationToken);
+            }
+            else if (!created.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)))
+            {
+                // Hesap yokken çıkabilecek hatalar (ör. geçersiz kullanıcı adı) hesabın varlığını ele vermez, gösterilir.
+                // Aynı anda gelen iki kayıtta oluşan "zaten var" hatası ise kayıtlı adres gibi sessizce geçilir.
+                foreach (var description in created.Errors.Select(e => e.Description).Distinct(StringComparer.Ordinal))
+                {
+                    ModelState.AddModelError(string.Empty, description);
+                }
+
+                return View(model);
+            }
+        }
+
+        await PadAsync(stopwatch, cancellationToken);
+        return RedirectToAction(nameof(RegisterConfirmation));
     }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult RegisterConfirmation() => IsSignedIn ? RedirectToHome() : View();
 
     [HttpGet]
     public async Task<IActionResult> Profile()
@@ -232,12 +265,7 @@ public sealed class AccountController(
             await TrySendPasswordResetAsync(user, cancellationToken);
         }
 
-        var remaining = ForgotPasswordMinDuration - stopwatch.Elapsed;
-        if (remaining > TimeSpan.Zero)
-        {
-            await Task.Delay(remaining, cancellationToken);
-        }
-
+        await PadAsync(stopwatch, cancellationToken);
         return RedirectToAction(nameof(ForgotPasswordConfirmation));
     }
 
@@ -396,6 +424,33 @@ public sealed class AccountController(
         catch (FormatException)
         {
             return (null, null);
+        }
+    }
+
+    /// <summary>Identity'nin şifre doğrulayıcılarını hesap oluşturmadan çalıştırır (uzunluk, karakter grupları, e-posta adı içermeme).</summary>
+    private async Task<IReadOnlyList<string>> ValidatePasswordAsync(string email, string password)
+    {
+        var probe = new IdentityUser { UserName = email, Email = email };
+        var errors = new List<string>();
+
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var result = await validator.ValidateAsync(userManager, probe, password);
+            if (!result.Succeeded)
+            {
+                errors.AddRange(result.Errors.Select(e => e.Description));
+            }
+        }
+
+        return errors.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private static async Task PadAsync(Stopwatch stopwatch, CancellationToken cancellationToken)
+    {
+        var remaining = AccountMailMinDuration - stopwatch.Elapsed;
+        if (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(remaining, cancellationToken);
         }
     }
 

@@ -157,5 +157,9 @@ public sealed class NotificationDomainTests
         public string ConfirmEmail(string userId, string encodedToken) => $"{BaseUrl}/Account/ConfirmEmail";
 
         public string ResetPassword(string userId, string encodedToken) => $"{BaseUrl}/Account/ResetPassword";
+
+        public string Login() => $"{BaseUrl}/Account/Login";
+
+        public string ForgotPassword() => $"{BaseUrl}/Account/ForgotPassword";
     }
 }

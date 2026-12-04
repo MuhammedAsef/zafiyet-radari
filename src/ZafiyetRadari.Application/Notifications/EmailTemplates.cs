@@ -76,6 +76,22 @@ public static class AccountEmails
                 + "<p style=\"font-size:13px;color:#6c757d\">Bu isteği sen yapmadıysan bu maili yok sayabilirsin; şifren değişmez.</p>"),
             $"Zafiyet Radarı hesabın için şifre sıfırlama istendi. Yeni şifre belirlemek için bu linki aç (1 saat geçerli, tek kullanımlık):\n{resetUrl}\n\nBu isteği sen yapmadıysan bu maili yok say; şifren değişmez.");
 
+    /// <summary>
+    /// Kayıtlı bir adresle tekrar kayıt denendiğinde hesap sahibine gider. Kayıt ekranı her durumda aynı yanıtı verdiği için
+    /// (hesap numaralandırma yok) gerçek sahip neler olduğunu bu mailden öğrenir.
+    /// </summary>
+    public static EmailMessage AccountExists(string to, string loginUrl, string forgotPasswordUrl) =>
+        new(
+            to,
+            EmailTemplates.Subject("Zafiyet Radarı: bu adresle zaten bir hesabın var"),
+            EmailTemplates.Layout(
+                "Hesabın zaten var",
+                "<p>Merhaba,</p><p>Bu e-posta adresiyle Zafiyet Radarı'na yeniden kayıt olunmaya çalışıldı. Bu adrese bağlı bir hesabın zaten var; yeni hesap açılmadı.</p>"
+                + EmailTemplates.Button(loginUrl, "Giriş yap")
+                + "<p>Şifreni hatırlamıyorsan " + EmailTemplates.Link(forgotPasswordUrl, "şifreni sıfırlayabilirsin") + ".</p>"
+                + "<p style=\"font-size:13px;color:#6c757d\">Bu denemeyi sen yapmadıysan bu maili yok sayabilirsin; hesabında hiçbir şey değişmedi.</p>"),
+            $"Bu e-posta adresiyle Zafiyet Radarı'na yeniden kayıt olunmaya çalışıldı. Bu adrese bağlı bir hesabın zaten var; yeni hesap açılmadı.\n\nGiriş: {loginUrl}\nŞifre sıfırlama: {forgotPasswordUrl}\n\nBu denemeyi sen yapmadıysan bu maili yok say; hesabında hiçbir şey değişmedi.");
+
     /// <summary>Şifre değiştikten sonra hesap sahibine bilgi. Değişikliği o yapmadıysa fark etmesi için.</summary>
     public static EmailMessage PasswordChanged(string to) =>
         new(
